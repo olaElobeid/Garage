@@ -1,91 +1,92 @@
 # Garage Management System
 
-A console application developed in C# to simulate a vehicle garage management system.
-
-The project demonstrates object-oriented programming principles, clean architecture and software design using modern C#.
-
-## Overview
-
-Garage Management System allows users to manage vehicles inside a garage with a fixed capacity.
-
-Users can park, remove, search and list different vehicle types through an interactive console interface.
-
-The project was developed to demonstrate core software engineering concepts including inheritance, polymorphism, interfaces and generic programming.
+A user-friendly C# console application for managing vehicles in a fixed-capacity garage.
 
 ## Features
 
-- Park vehicles
-- Remove vehicles
-- List all parked vehicles
-- Search by registration number
-- Advanced vehicle search
-- Garage capacity management
-- Input validation
-- Console-based user interface
+- Park cars, motorcycles, and buses
+- Prevent duplicate registration numbers
+- Track occupied and available parking spaces
+- List parked vehicles with totals by vehicle type
+- Find a vehicle by registration number
+- Search by color and number of wheels
+- Remove vehicles from the garage
+- Validate required text and positive-number input
+- Match registration numbers and colors without case sensitivity
 
-## Vehicle Types
+## Requirements
 
-The system supports multiple vehicle types including:
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- Git, if you want to clone the repository
 
-- Car
-- Motorcycle
-- Bus
-- Truck
-
-Each vehicle inherits from a common base class while maintaining its own specific properties.
-
-## Technologies
-
-- C#
-- .NET
-- Object-Oriented Programming
-- Generics
-- Interfaces
-- LINQ
-- Unit Testing
-- Git
-
-## Software Design
-
-The application follows object-oriented design principles including:
-
-- Encapsulation
-- Inheritance
-- Polymorphism
-- Abstraction
-- Separation of Concerns
-
-The solution is organized into:
-
-- Models
-- Garage
-- GarageHandler
-- User Interface
-- Interfaces
-- Unit Tests
-
-## Skills Demonstrated
-
-- Object-oriented design
-- Generic collections
-- Interfaces
-- Exception handling
-- Input validation
-- Clean code principles
-- Software architecture
-- Test-driven development concepts
-
-## Getting Started
-
-### Prerequisites
-
-- .NET SDK
-- Visual Studio or Visual Studio Code
-
-### Installation
+## Getting started
 
 Clone the repository:
 
 ```bash
 git clone https://github.com/olaElobeid/Garage.git
 cd Garage
+```
+
+Build the solution:
+
+```bash
+dotnet build
+```
+
+Run the application:
+
+```bash
+dotnet run --project Garage
+```
+
+The application first asks for the number of parking spaces. Use the numbered menu to park, remove, list, find, or search for vehicles.
+
+## Menu
+
+| Option | Action |
+|---|---|
+| 1 | Park a vehicle |
+| 2 | Remove a vehicle |
+| 3 | View all parked vehicles |
+| 4 | Find a vehicle by registration number |
+| 5 | Search by color and number of wheels |
+| 6 | Exit |
+
+Invalid values display a helpful message and can be entered again.
+
+## Tests
+
+Run the complete automated test suite:
+
+```bash
+dotnet test
+```
+
+The tests cover parking, capacity limits, duplicate registrations, removal, lookup, advanced search, case-insensitive registration numbers, empty garages, and invalid capacity.
+
+## Project structure
+
+```text
+Garage.sln
+├── Garage/
+│   ├── Garage.csproj
+│   └── Program.cs
+└── Garage.Tests/
+    ├── Garage.Tests.csproj
+    └── GarageTests.cs
+```
+
+The application demonstrates inheritance through a shared `Vehicle` base class, generic collections through `Garage<T>`, enumeration with `IEnumerable<T>`, and LINQ-based searching.
+
+## Supported vehicles
+
+- Car
+- Motorcycle
+- Bus
+
+## Technology
+
+- C# 13
+- .NET 9
+- xUnit
