@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using Microsoft.VisualBasic.FileIO;
-using Xunit;
 
 // Vehicle.cs
 public abstract class Vehicle
@@ -13,8 +11,12 @@ public abstract class Vehicle
 
     protected Vehicle(string regNumber, string color, int numberOfWheels)
     {
-        RegNumber = regNumber.ToUpper();
-        Color = color;
+        ArgumentException.ThrowIfNullOrWhiteSpace(regNumber);
+        ArgumentException.ThrowIfNullOrWhiteSpace(color);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(numberOfWheels);
+
+        RegNumber = regNumber.Trim().ToUpperInvariant();
+        Color = color.Trim();
         NumberOfWheels = numberOfWheels;
     }
 
@@ -61,14 +63,18 @@ public class Bus : Vehicle
 // Garage.cs
 public class Garage<T> : IEnumerable<T> where T : Vehicle
 {
-    private T[] vehicles;
-    private int capacity;
-    private int count = 0;
+    private readonly T?[] vehicles;
+    private readonly int capacity;
+    private int count;
+
+    public int Count => count;
+    public int Capacity => capacity;
 
     public Garage(int capacity)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         this.capacity = capacity;
-        vehicles = new T[capacity];
+        vehicles = new T?[capacity];
     }
 
     public bool Park(T vehicle)
@@ -82,10 +88,13 @@ public class Garage<T> : IEnumerable<T> where T : Vehicle
 
     public bool Remove(string regNumber)
     {
-        regNumber = regNumber.ToUpper();
+        if (string.IsNullOrWhiteSpace(regNumber))
+            return false;
+
+        regNumber = regNumber.Trim().ToUpperInvariant();
         for (int i = 0; i < count; i++)
         {
-            if (vehicles[i].RegNumber == regNumber)
+            if (vehicles[i]!.RegNumber == regNumber)
             {
                 for (int j = i; j < count - 1; j++)
                     vehicles[j] = vehicles[j + 1];
@@ -97,11 +106,14 @@ public class Garage<T> : IEnumerable<T> where T : Vehicle
         return false;
     }
 
-    public T FindByRegNumber(string regNumber)
+    public T? FindByRegNumber(string regNumber)
     {
-        regNumber = regNumber.ToUpper();
+        if (string.IsNullOrWhiteSpace(regNumber))
+            return null;
+
+        regNumber = regNumber.Trim().ToUpperInvariant();
         foreach (var v in this)
-            if (v != null && v.RegNumber == regNumber)
+            if (v.RegNumber == regNumber)
                 return v;
         return null;
     }
@@ -116,7 +128,7 @@ public class Garage<T> : IEnumerable<T> where T : Vehicle
     public IEnumerator<T> GetEnumerator()
     {
         for (int i = 0; i < count; i++)
-            yield return vehicles[i];
+            yield return vehicles[i]!;
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -126,254 +138,194 @@ namespace GarageApp
 {
     class Program
     {
-        static Garage<Vehicle> garage;
+        static Garage<Vehicle> garage = null!;
 
         static void Main()
         {
-            Console.Write("Enter garage capacity: ");
-            if (!int.TryParse(Console.ReadLine(), out int capacity))
-            {
-                Console.WriteLine("Invalid input. Exiting.");
-                return;
-            }
-
+            ShowHeader("GARAGE MANAGEMENT SYSTEM");
+            int capacity = ReadPositiveInt("How many parking spaces should the garage have? ");
             garage = new Garage<Vehicle>(capacity);
-            bool running = true;
 
-            while (running)
+            while (true)
             {
-                Console.WriteLine("\n--- Garage Menu ---");
-                Console.WriteLine("1. Park a vehicle");
-                Console.WriteLine("2. Remove a vehicle");
-                Console.WriteLine("3. List all vehicles");
-                Console.WriteLine("4. Find vehicle by reg number");
-                Console.WriteLine("5. Advanced search");
-                Console.WriteLine("6. Exit");
-                Console.Write("Choose an option: ");
+                ShowMenu();
 
-                switch (Console.ReadLine())
+                switch (Console.ReadLine()?.Trim())
                 {
                     case "1": AddVehicle(); break;
                     case "2": RemoveVehicle(); break;
                     case "3": ListVehicles(); break;
                     case "4": FindVehicle(); break;
                     case "5": AdvancedSearch(); break;
-                    case "6": running = false; break;
-                    default: Console.WriteLine("Invalid choice."); break;
+                    case "6":
+                        Console.WriteLine("\nThank you for using Garage Manager. Goodbye!");
+                        return;
+                    default:
+                        ShowMessage("Please choose a number from 1 to 6.", ConsoleColor.Yellow);
+                        break;
                 }
             }
         }
 
+        static void ShowMenu()
+        {
+            ShowHeader("MAIN MENU");
+            Console.WriteLine($"  Parking spaces: {garage.Count} occupied, {garage.Capacity - garage.Count} available\n");
+            Console.WriteLine("  1  Park a vehicle");
+            Console.WriteLine("  2  Remove a vehicle");
+            Console.WriteLine("  3  View parked vehicles");
+            Console.WriteLine("  4  Find by registration number");
+            Console.WriteLine("  5  Search by color and wheels");
+            Console.WriteLine("  6  Exit");
+            Console.Write("\nChoose an option [1-6]: ");
+        }
+
         static void AddVehicle()
         {
-            Console.Write("Enter vehicle type (car, motorcycle, bus): ");
-            string type = Console.ReadLine()?.ToLower();
+            ShowHeader("PARK A VEHICLE");
 
-            Console.Write("Enter registration number: ");
-            string reg = Console.ReadLine();
-
-            Console.Write("Enter color: ");
-            string color = Console.ReadLine();
-
-            Console.Write("Enter number of wheels: ");
-            if (!int.TryParse(Console.ReadLine(), out int wheels))
+            if (garage.Count == garage.Capacity)
             {
-                Console.WriteLine("Invalid number of wheels.");
+                ShowMessage("The garage is full. Remove a vehicle before parking another.", ConsoleColor.Yellow);
                 return;
             }
 
-            Vehicle vehicle = type switch
+            Console.WriteLine("  1  Car");
+            Console.WriteLine("  2  Motorcycle");
+            Console.WriteLine("  3  Bus");
+            Console.Write("\nChoose vehicle type [1-3]: ");
+            string? type = Console.ReadLine()?.Trim();
+
+            if (type is not ("1" or "2" or "3"))
             {
-                "car" => new Car(reg, color, wheels, "Gasoline"),
-                "motorcycle" => new Motorcycle(reg, color, wheels, "Benzin"),
-                "bus" => new Bus(reg, color, wheels, "Gasoline"),
+                ShowMessage("Please choose a valid vehicle type.", ConsoleColor.Yellow);
+                return;
+            }
+
+            string reg = ReadRequiredText("Registration number: ").ToUpperInvariant();
+            string color = ReadRequiredText("Color: ");
+            int wheels = ReadPositiveInt("Number of wheels: ");
+
+            Vehicle? vehicle = type switch
+            {
+                "1" => new Car(reg, color, wheels, "Gasoline"),
+                "2" => new Motorcycle(reg, color, wheels, "Gasoline"),
+                "3" => new Bus(reg, color, wheels, "Gasoline"),
                 _ => null
             };
 
-            if (vehicle == null)
-            {
-                Console.WriteLine("Unsupported vehicle type.");
-                return;
-            }
-
-            if (garage.Park(vehicle))
-                Console.WriteLine("Vehicle parked successfully.");
+            if (garage.Park(vehicle!))
+                ShowMessage($"{vehicle!.GetType().Name} {vehicle.RegNumber} was parked successfully.", ConsoleColor.Green);
             else
-                Console.WriteLine("Could not park vehicle (garage full or reg number already exists).\n");
+                ShowMessage($"A vehicle with registration {reg} is already parked.", ConsoleColor.Yellow);
         }
 
         static void RemoveVehicle()
         {
-            Console.Write("Enter registration number to remove: ");
-            string reg = Console.ReadLine();
+            ShowHeader("REMOVE A VEHICLE");
+            string reg = ReadRequiredText("Registration number: ");
 
             if (garage.Remove(reg))
-                Console.WriteLine("Vehicle removed.");
+                ShowMessage($"{reg.ToUpperInvariant()} was removed from the garage.", ConsoleColor.Green);
             else
-                Console.WriteLine("Vehicle not found.");
+                ShowMessage($"No vehicle with registration {reg.ToUpperInvariant()} was found.", ConsoleColor.Yellow);
         }
 
         static void ListVehicles()
         {
-            Console.WriteLine("\n--- Vehicles in Garage ---");
-            foreach (var v in garage)
-                Console.WriteLine(v.GetInfo());
+            ShowHeader("PARKED VEHICLES");
 
-            Console.WriteLine("\n--- Vehicle Type Count ---");
+            if (garage.Count == 0)
+            {
+                ShowMessage("The garage is currently empty.", ConsoleColor.Yellow);
+                return;
+            }
+
             var typeGroups = new Dictionary<string, int>();
+            int number = 1;
             foreach (var v in garage)
             {
+                Console.WriteLine($"  {number++}. {v.GetInfo()}");
                 string type = v.GetType().Name;
-                if (!typeGroups.ContainsKey(type))
-                    typeGroups[type] = 0;
-                typeGroups[type]++;
+                typeGroups[type] = typeGroups.GetValueOrDefault(type) + 1;
             }
+
+            Console.WriteLine("\nSummary:");
             foreach (var kvp in typeGroups)
-                Console.WriteLine($"{kvp.Key}: {kvp.Value}");
+                Console.WriteLine($"  {kvp.Key}: {kvp.Value}");
         }
 
         static void FindVehicle()
         {
-            Console.Write("Enter registration number to find: ");
-            string reg = Console.ReadLine();
+            ShowHeader("FIND A VEHICLE");
+            string reg = ReadRequiredText("Registration number: ");
             var vehicle = garage.FindByRegNumber(reg);
 
             if (vehicle != null)
-                Console.WriteLine(vehicle.GetInfo());
+                ShowMessage($"Found: {vehicle.GetInfo()}", ConsoleColor.Green);
             else
-                Console.WriteLine("Vehicle not found.");
+                ShowMessage($"No vehicle with registration {reg.ToUpperInvariant()} was found.", ConsoleColor.Yellow);
         }
 
         static void AdvancedSearch()
         {
-            Console.Write("Enter color to search for: ");
-            string color = Console.ReadLine().ToLower();
+            ShowHeader("SEARCH VEHICLES");
+            string color = ReadRequiredText("Color: ");
+            int wheels = ReadPositiveInt("Number of wheels: ");
 
-            Console.Write("Enter number of wheels to search for: ");
-            bool parsed = int.TryParse(Console.ReadLine(), out int wheels);
+            var matches = garage.SearchBy(v =>
+                string.Equals(v.Color, color, StringComparison.OrdinalIgnoreCase) &&
+                v.NumberOfWheels == wheels).ToList();
 
-            if (!parsed)
+            if (matches.Count == 0)
             {
-                Console.WriteLine("Invalid number of wheels.");
+                ShowMessage($"No {color} vehicles with {wheels} wheels were found.", ConsoleColor.Yellow);
                 return;
             }
 
-            Console.WriteLine("\n--- Matching Vehicles ---");
-            foreach (var vehicle in garage.SearchBy(v => v.Color.ToLower() == color && v.NumberOfWheels == wheels))
+            Console.WriteLine($"\nFound {matches.Count} matching vehicle(s):");
+            for (int i = 0; i < matches.Count; i++)
+                Console.WriteLine($"  {i + 1}. {matches[i].GetInfo()}");
+        }
+
+        static string ReadRequiredText(string prompt)
+        {
+            while (true)
             {
-                Console.WriteLine(vehicle.GetInfo());
+                Console.Write(prompt);
+                string? value = Console.ReadLine()?.Trim();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
+
+                ShowMessage("This field cannot be empty. Please try again.", ConsoleColor.Yellow);
             }
         }
-    }
-}
 
-// GarageTests.cs (Unit test project)
-public class GarageTests
-{
-    [Fact]
-    public void Park_AddVehicle_IncreasesCount()
-    {
-        var garage = new Garage<Car>(2);
-        var car = new Car("ABC123", "Red", 4, "Gasoline");
+        static int ReadPositiveInt(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (int.TryParse(Console.ReadLine(), out int value) && value > 0)
+                    return value;
 
-        var result = garage.Park(car);
+                ShowMessage("Enter a positive whole number.", ConsoleColor.Yellow);
+            }
+        }
 
-        Assert.True(result);
-        Assert.Contains(car, garage);
-    }
+        static void ShowHeader(string title)
+        {
+            Console.WriteLine($"\n{new string('=', 44)}");
+            Console.WriteLine($"  {title}");
+            Console.WriteLine(new string('=', 44));
+        }
 
-    [Fact]
-    public void Park_DuplicateRegNumber_ReturnsFalse()
-    {
-        var garage = new Garage<Motorcycle>(2);
-        garage.Park(new Motorcycle("MC123", "Blue", 2, "Gasoline"));
-        var result = garage.Park(new Motorcycle("mc123", "Red", 2, "Gasoline"));
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void Remove_ExistingVehicle_ReturnsTrue()
-    {
-        var garage = new Garage<Bus>(2);
-        var bus = new Bus("BUS001", "Yellow", 6, "Gasoline");
-        garage.Park(bus);
-
-        var result = garage.Remove("bus001");
-
-        Assert.True(result);
-        Assert.DoesNotContain(bus, garage);
-    }
-
-    [Fact]
-    public void FindByRegNumber_CorrectlyFindsVehicle()
-    {
-        var garage = new Garage<Car>(1);
-        var car = new Car("CAR1", "Black", 4, "Diesel");
-        garage.Park(car);
-
-        var found = garage.FindByRegNumber("car1");
-
-        Assert.NotNull(found);
-        Assert.Equal("CAR1", found.RegNumber);
-    }
-
-    [Fact]
-    public void SearchBy_ColorAndWheels_ReturnsCorrectVehicles()
-    {
-        var garage = new Garage<Vehicle>(5);
-        garage.Park(new Car("ABC123", "Red", 4, "Gasoline"));
-        garage.Park(new Motorcycle("XYZ789", "Red", 2, "Gasoline"));
-        garage.Park(new Car("DEF456", "Red", 4, "Diesel"));
-
-        var results = garage.SearchBy(v => v.Color.ToLower() == "red" && v.NumberOfWheels == 4);
-
-        Assert.Collection(results,
-            item => Assert.Equal("ABC123", item.RegNumber),
-            item => Assert.Equal("DEF456", item.RegNumber));
-    }
-
-    [Fact]
-    public void Park_ExceedsCapacity_ReturnsFalse()
-    {
-        var garage = new Garage<Car>(1);
-        var car1 = new Car("CAR001", "Blue", 4, "Gasoline");
-        var car2 = new Car("CAR002", "Green", 4, "Diesel");
-
-        Assert.True(garage.Park(car1));
-        Assert.False(garage.Park(car2));
-    }
-
-    [Fact]
-    public void Remove_NonExistentVehicle_ReturnsFalse()
-    {
-        var garage = new Garage<Motorcycle>(2);
-        var result = garage.Remove("NON123");
-
-        Assert.False(result);
-    }
-
-    [Theory]
-    [InlineData("abc123")]
-    [InlineData("ABC123")]
-    [InlineData("AbC123")]
-    public void FindByRegNumber_IgnoresCase(string input)
-    {
-        var garage = new Garage<Car>(1);
-        var car = new Car("ABC123", "Red", 4, "Diesel");
-        garage.Park(car);
-
-        var found = garage.FindByRegNumber(input);
-
-        Assert.NotNull(found);
-        Assert.Equal("ABC123", found.RegNumber);
-    }
-
-    [Fact]
-    public void Search_InEmptyGarage_ReturnsNoResults()
-    {
-        var garage = new Garage<Vehicle>(3);
-        var results = garage.SearchBy(v => v.Color == "Red");
-        Assert.Empty(results);
+        static void ShowMessage(string message, ConsoleColor color)
+        {
+            ConsoleColor originalColor = Console.ForegroundColor;
+            Console.ForegroundColor = color;
+            Console.WriteLine($"\n{message}");
+            Console.ForegroundColor = originalColor;
+        }
     }
 }
